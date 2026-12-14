@@ -3,6 +3,7 @@
 // tanach.json (נבנה ע"י scripts/build.py מתוך ספריא):
 //   parts: ["תורה", "נביאים", "כתובים"]
 //   books: [{k, name, part, group?, ch:[[פסוק, ...], ...]}]   group = כותרת שמוצגת מעל הספר
+//   parashot: [{k, name, b, a:[[פרק, פסוק] × 7]}]   a = תחילת כל עליה
 //   בתוך פסוק: \n = פרשה פתוחה, .k = כתיב, .q = קרי
 
 const seferSelect = document.getElementById('seferSelect');
@@ -18,6 +19,8 @@ const chapterSubtitle = document.getElementById('chapterSubtitle');
 let TANACH = null;
 let CHAPTERS = [];         // רשימה שטוחה של כל הפרקים: [{key, b, n}] — b = אינדקס ספר, n = מספר פרק
 let current = -1;          // אינדקס הפרק הפתוח ב-CHAPTERS
+let currentParasha = -1;   // אינדקס הפרשה הפתוחה. פתוח תמיד פרק או פרשה, לא שניהם
+let torahView = 'perek';   // תצוגת התורה: 'perek' — לפי פרקים, 'parasha' — לפי פרשות
 let viewPart = 0;          // החלק המוצג: תורה / נביאים / כתובים
 
 // =====================
@@ -39,11 +42,12 @@ const chapterName = i => `${TANACH.books[CHAPTERS[i].b].name} ${toGematria(CHAPT
 // שמירה בדפדפן
 // =====================
 const readKey = 'tanach_read';
-const lastKey = 'tanach_last';     // הפרק האחרון שנפתח — לכפתור "המשך קריאה"
+const parashaReadKey = 'tanach_parasha_read';   // סימוני הפרשות נפרדים מסימוני הפרקים
+const lastKey = 'tanach_last';     // הפרק או הפרשה (parasha:noach) שנפתחו אחרונים — לכפתור "המשך קריאה"
 function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function save(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
-function getRead() {
-    try { return new Set(JSON.parse(load(readKey) || '[]')); }
+function getRead(key = readKey) {
+    try { return new Set(JSON.parse(load(key) || '[]')); }
     catch (e) { return new Set(); }
 }
 
@@ -53,7 +57,19 @@ function countRead(set, from, to) {
     return n;
 }
 
+const byParasha = () => viewPart === 0 && torahView === 'parasha';
+
 function showProgress(set) {
+    if (byParasha()) {
+        const done = getRead(parashaReadKey), total = TANACH.parashot.length;
+        const n = TANACH.parashot.filter(p => done.has(p.k)).length;
+        document.getElementById('generalProgress').innerHTML = n === total
+            ? '<strong>סיימת את כל פרשות התורה!</strong>'
+            : n > 0 ? `נקראו <strong>${n}</strong> מתוך ${total} פרשות`
+            : `${total} פרשות · בחר פרשה כדי להתחיל`;
+        document.getElementById('generalProgressFill').style.width = (n / total * 100) + '%';
+        return;
+    }
     const n = countRead(set, 0, CHAPTERS.length);
     document.getElementById('generalProgress').innerHTML = n === CHAPTERS.length
         ? '<strong>סיימת את כל התנ״ך!</strong>'
@@ -80,6 +96,14 @@ function buildGeneral() {
         btn.onclick = () => { setPart(p); buildGeneral(); };
         tabs.appendChild(btn);
     });
+    document.getElementById('torahToggle').hidden = viewPart !== 0;
+    document.getElementById('btnByPerek').classList.toggle('active', torahView === 'perek');
+    document.getElementById('btnByParasha').classList.toggle('active', torahView === 'parasha');
+    if (byParasha()) {
+        buildParashot(wrap);
+        showProgress(set);
+        return;
+    }
     TANACH.books.forEach((book, b) => {
         if (book.part !== viewPart) return;
         if (book.group) {
@@ -110,6 +134,40 @@ function buildGeneral() {
     showProgress(set);
 }
 
+// רשימת הפרשות, לפי חומשים
+function buildParashot(wrap) {
+    const done = getRead(parashaReadKey);
+    TANACH.books.forEach((book, b) => {
+        const own = TANACH.parashot.map((p, i) => ({ p, i })).filter(x => x.p.b === b);
+        if (!own.length) return;
+        const n = own.filter(x => done.has(x.p.k)).length;
+        const box = document.createElement('div');
+        box.className = 'sefer';
+        box.innerHTML = `<div class="sefer-head"><span class="sefer-name">${book.name}</span>
+            <span class="sefer-count${n === own.length ? ' complete' : ''}">${n === own.length ? '✓ הושלם' : n ? `${n}/${own.length}` : `${own.length} פרשות`}</span></div>`;
+        const grid = document.createElement('div');
+        grid.className = 'parasha-grid';
+        own.forEach(({ p, i }) => {
+            const btn = document.createElement('button');
+            btn.className = 'general-chapter-btn' + (done.has(p.k) ? ' done' : '') + (i === currentParasha ? ' reading' : '');
+            btn.textContent = p.name;
+            btn.onclick = () => openParasha(i);
+            grid.appendChild(btn);
+        });
+        box.appendChild(grid);
+        wrap.appendChild(box);
+    });
+}
+
+function saveTorahView(view) {
+    torahView = view;
+    save('tanach_torah_view', view);
+}
+function setTorahView(view) {
+    saveTorahView(view);
+    buildGeneral();
+}
+
 function setPart(p) {
     viewPart = p;
     save('tanach_part', String(p));
@@ -123,25 +181,33 @@ const fixYerushalayim = v => v.replace(/(ל[\u05B7\u05B8][\u0591-\u05AF\u05BD]*)
     '<span class="lm">$1$3<span class="hiriq">\u00A0$2</span>$4</span>');
 
 // רווח פרשה פתוחה באמצע פסוק — ירידת שורה; בסופו — רווח גדול לפני הפסוק הבא
-function verseHtml(v, j) {
-    return `<p${v.endsWith('\n') ? ' class="petucha"' : ''}><span class="verse-num">${toGematria(j + 1)}</span>${fixYerushalayim(v.trimEnd()).replace(/\n/g, '<br>')}</p>`;
+function verseHtml(v, j, perek) {
+    return `<p${v.endsWith('\n') ? ' class="petucha"' : ''}><span class="verse-num">${perek ? `פרק ${toGematria(perek)}, ` : ''}${toGematria(j + 1)}</span>${fixYerushalayim(v.trimEnd()).replace(/\n/g, '<br>')}</p>`;
 }
 
 function openChapter(i) {
     if (!CHAPTERS[i]) return;
     current = i;
+    currentParasha = -1;
     const { key, b, n } = CHAPTERS[i], book = TANACH.books[b];
     setPart(book.part);
+    if (book.part === 0) saveTorahView('perek');
     save(lastKey, key);
     perekTitle.textContent = `${book.name} פרק ${toGematria(n)}`;
     chapterSubtitle.textContent = TANACH.parts[book.part];
-    perekBody.innerHTML = book.ch[n - 1].map(verseHtml).join('');
+    perekBody.innerHTML = book.ch[n - 1].map((v, j) => {
+        const p = TANACH.parashot.find(p => p.b === b && p.a[0][0] === n && p.a[0][1] === j + 1);
+        return (p ? `<div class="text-heading">פרשת ${p.name}</div>` : '') + verseHtml(v, j);
+    }).join('');
     chapterCounter.textContent = `${n} / ${book.ch.length}`;
     document.getElementById('btnPrev').disabled = i === 0;
     document.getElementById('btnNext').disabled = i === CHAPTERS.length - 1;
     seferSelect.value = b;
     fillPerekSelect(b, i);
+    revealCard();
+}
 
+function revealCard() {
     emptyState.style.display = 'none';
     chapterContent.style.display = 'block';
     chapterContent.classList.remove('animate-in');
@@ -151,42 +217,93 @@ function openChapter(i) {
     document.getElementById('chapterCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function navigate(dir) { openChapter(current + dir); }
+// פרשה שלמה ברצף, עם כותרת לכל עליה וציון המעבר בין פרקים
+const ALIYOT = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי'];
+function openParasha(i) {
+    const p = TANACH.parashot[i];
+    if (!p) return;
+    currentParasha = i;
+    current = -1;
+    setPart(0);
+    saveTorahView('parasha');
+    save(lastKey, 'parasha:' + p.k);
+    const book = TANACH.books[p.b], next = TANACH.parashot[i + 1];
+    const end = next && next.b === p.b ? next.a[0] : [book.ch.length + 1, 1];   // הפסוק שאחרי סוף הפרשה
+    let [c, v] = p.a[0], out = '', first = true;
+    while (c < end[0] || (c === end[0] && v < end[1])) {
+        const aliyah = p.a.findIndex(a => a[0] === c && a[1] === v);
+        if (aliyah >= 0) out += `<div class="text-heading">${ALIYOT[aliyah]}</div>`;
+        out += verseHtml(book.ch[c - 1][v - 1], v - 1, first || v === 1 ? c : 0);
+        first = false;
+        if (v < book.ch[c - 1].length) v++;
+        else { c++; v = 1; }
+    }
+    perekTitle.textContent = `פרשת ${p.name}`;
+    chapterSubtitle.textContent = `ספר ${book.name}`;
+    perekBody.innerHTML = out;
+    chapterCounter.textContent = `${i + 1} / ${TANACH.parashot.length}`;
+    document.getElementById('btnPrev').disabled = i === 0;
+    document.getElementById('btnNext').disabled = i === TANACH.parashot.length - 1;
+    seferSelect.value = p.b;
+    fillPerekSelect(p.b);
+    revealCard();
+}
 
-const lastChapter = () => CHAPTERS.findIndex(c => c.key === load(lastKey));
-function resumeReading() { openChapter(lastChapter()); }
+function navigate(dir) {
+    if (currentParasha >= 0) openParasha(currentParasha + dir);
+    else openChapter(current + dir);
+}
+
+// המקום האחרון שנקרא: {name, open} או null
+function lastPlace() {
+    const key = load(lastKey) || '';
+    const p = TANACH.parashot.findIndex(x => 'parasha:' + x.k === key);
+    if (p >= 0) return { name: `פרשת ${TANACH.parashot[p].name}`, open: () => openParasha(p) };
+    const i = CHAPTERS.findIndex(c => c.key === key);
+    return i >= 0 ? { name: chapterName(i), open: () => openChapter(i) } : null;
+}
+function resumeReading() { lastPlace()?.open(); }
 
 function refresh() {
     buildGeneral();
     updateMarkReadBtn();
     // "המשך קריאה" מוצג רק כשיש לאן לחזור ועדיין לא נפתח פרק
-    const last = lastChapter(), btn = document.getElementById('btnResume');
-    btn.hidden = current >= 0 || last < 0;
-    if (last >= 0) btn.title = chapterName(last);
+    const last = lastPlace(), btn = document.getElementById('btnResume');
+    btn.hidden = current >= 0 || currentParasha >= 0 || !last;
+    if (last) btn.title = last.name;
 }
 
 // =====================
 // סימון "קראתי"
 // =====================
+// מה פתוח עכשיו, ובאיזו רשימת סימונים הוא נשמר
+function openItem() {
+    if (currentParasha >= 0) return { store: parashaReadKey, key: TANACH.parashot[currentParasha].k };
+    return current >= 0 ? { store: readKey, key: CHAPTERS[current].key } : null;
+}
+
 function updateMarkReadBtn() {
-    if (current < 0) return;
-    const read = getRead().has(CHAPTERS[current].key);
+    const open = openItem();
+    if (!open) return;
+    const read = getRead(open.store).has(open.key);
     document.getElementById('btnMarkRead').className = 'btn-mark-read' + (read ? ' done' : '');
     document.getElementById('markReadIcon').textContent = read ? '✓' : '☐';
     document.getElementById('markReadText').textContent = read ? 'נקרא · לחץ לביטול' : 'קראתי';
 }
 
 function toggleRead() {
-    if (current < 0) return;
-    const set = getRead(), k = CHAPTERS[current].key;
+    const open = openItem();
+    if (!open) return;
+    const set = getRead(open.store), k = open.key;
     set.has(k) ? set.delete(k) : set.add(k);
-    save(readKey, JSON.stringify([...set]));
+    save(open.store, JSON.stringify([...set]));
     refresh();
 }
 
 function clearGeneralReads() {
-    if (!confirm('למחוק את כל סימוני הקריאה?')) return;
-    try { localStorage.removeItem(readKey); } catch (e) {}
+    const parasha = byParasha();     // מוחקים רק את הסימונים של התצוגה הפתוחה
+    if (!confirm(parasha ? 'למחוק את כל סימוני הפרשות?' : 'למחוק את כל סימוני הפרקים בכל התנ״ך?')) return;
+    try { localStorage.removeItem(parasha ? parashaReadKey : readKey); } catch (e) {}
     refresh();
 }
 
@@ -244,10 +361,11 @@ document.querySelector('.logo').addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); }
 });
 
-// נשלח רק הקישור: כשפתוח פרק — ישר אליו, אחרת — לעמוד הראשי
+// נשלח רק הקישור: כשפתוחים פרק או פרשה — ישר אליהם, אחרת — לעמוד הראשי
 function shareToWhatsapp() {
     const base = window.location.origin + window.location.pathname;
-    const link = current >= 0 ? `${base}?perek=${CHAPTERS[current].key}` : base;
+    const link = currentParasha >= 0 ? `${base}?parasha=${TANACH.parashot[currentParasha].k}`
+        : current >= 0 ? `${base}?perek=${CHAPTERS[current].key}` : base;
     window.open(`https://wa.me/?text=${encodeURIComponent(link)}`, '_blank');
 }
 
@@ -278,7 +396,7 @@ function fillPerekSelect(b, selected) {
 }
 
 loader.style.display = 'block';
-fetch('tanach.json?v=1')
+fetch('tanach.json?v=2')
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(data => {
         TANACH = data;
@@ -288,13 +406,17 @@ fetch('tanach.json?v=1')
         });
         const p = parseInt(load('tanach_part'), 10);
         if (data.parts[p]) viewPart = p;
+        if (load('tanach_torah_view') === 'parasha') torahView = 'parasha';
         populateSeferSelect();
         refresh();
         loader.style.display = 'none';
 
-        // פתיחה מקישור: ?perek=genesis_1
-        const i = CHAPTERS.findIndex(c => c.key === new URLSearchParams(window.location.search).get('perek'));
+        // פתיחה מקישור: ?perek=genesis_1 או ?parasha=noach
+        const params = new URLSearchParams(window.location.search);
+        const i = CHAPTERS.findIndex(c => c.key === params.get('perek'));
+        const parasha = data.parashot.findIndex(x => x.k === params.get('parasha'));
         if (i >= 0) openChapter(i);
+        else if (parasha >= 0) openParasha(parasha);
     })
     .catch(() => {
         loader.style.display = 'none';

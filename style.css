@@ -1639,3 +1639,33 @@ footer {
 /* החיריק של ירושלִַם: רוחב קבוע, שלא יימתח בשורה מיושרת, ובלי שבירת שורה באמצע המילה */
 #perekBody .lm { white-space: nowrap; }
 #perekBody .hiriq { display: inline-block; text-align: center; margin: 0 -0.11em; }
+
+/* תורה: לפי פרקים / לפי פרשות */
+.torah-toggle { display: flex; justify-content: center; gap: 8px; margin-bottom: 1.6rem; }
+.torah-toggle[hidden] { display: none; }
+.torah-toggle button {
+    background: transparent;
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 50px;
+    color: var(--text-dim);
+    font-family: 'Heebo', sans-serif;
+    font-size: 0.9rem;
+    padding: 8px 22px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.torah-toggle button:hover { border-color: var(--gold); }
+.torah-toggle button.active { background: var(--gold-dim); border-color: var(--gold); color: var(--gold-light); font-weight: 700; }
+.parasha-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.parasha-grid .general-chapter-btn { min-height: 44px; }
+@media (max-width: 600px) { .parasha-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* כותרת בתוך הטקסט: תחילת פרשה או עליה */
+.text-heading { text-align: center; color: var(--gold); font-weight: 700; font-size: 0.9em; margin: 1.2em 0 0.5em; }
+.text-heading:first-child { margin-top: 0; }
+
+/* תמונת הרב — אחת, גדולה וריבועית, כדי שייראו גם הספר וגם הפנים */
+.rabbi-frame-outer, .rabbi-glow { border-radius: 32px; }
+.rabbi-frame { width: 340px !important; height: 338px !important; border-radius: 22px; }
+@media (max-width: 600px) { .rabbi-frame { width: 270px !important; height: 268px !important; } }
+@media (max-width: 480px) { .rabbi-tribute { flex: 0 1 auto !important; } }

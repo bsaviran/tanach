@@ -23,5 +23,10 @@ for part in ("Torah", "Prophets", "Writings"):
         res.append({"part": part, "title": b["title"], "he": b["heTitle"],
                     "version": v["versionTitle"], "license": v["license"], "text": v["text"]})
         print(b["heTitle"], v["versionTitle"], len(v["text"]), sum(map(len, v["text"])), flush=True)
+# חלוקת התורה לפרשות ולעליות
+for r in res[:5]:
+    nodes = get(f"https://www.sefaria.org/api/v2/raw/index/{r['title']}")["alt_structs"]["Parasha"]["nodes"]
+    r["parashot"] = [[n["sharedTitle"], n["refs"]] for n in nodes]
+
 json.dump(res, open(out, "w"), ensure_ascii=False)
 print("books", len(res), "chapters", sum(len(r["text"]) for r in res), "verses", sum(len(c) for r in res for c in r["text"]))

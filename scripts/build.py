@@ -46,6 +46,31 @@ for b, r in zip(books, raw):                                          # אף א�
     for c, rc in zip(b["ch"], r["text"]):
         for v, rv in zip(c, rc):
             assert rv.strip() == "—" or letters(re.sub(r'<[^>]+>', '', v)) == letters(strip(rv)), (b["k"], rv, v)
+# פרשות השבוע: a = תחילת כל אחת משבע העליות [פרק, פסוק]. כל עליה נמשכת עד תחילת הבאה
+NAMES = """בראשית|נח|לך לך|וירא|חיי שרה|תולדות|ויצא|וישלח|וישב|מקץ|ויגש|ויחי
+שמות|וארא|בא|בשלח|יתרו|משפטים|תרומה|תצוה|כי תשא|ויקהל|פקודי
+ויקרא|צו|שמיני|תזריע|מצורע|אחרי מות|קדושים|אמור|בהר|בחוקותי
+במדבר|נשא|בהעלותך|שלח|קרח|חוקת|בלק|פינחס|מטות|מסעי
+דברים|ואתחנן|עקב|ראה|שופטים|כי תצא|כי תבוא|נצבים|וילך|האזינו|וזאת הברכה"""
+parashot = []
+for i, (r, names) in enumerate(zip(raw, NAMES.split("\n"))):
+    names = names.split("|")
+    assert len(names) == len(r["parashot"]), r["title"]
+    verses = [(c + 1, v + 1) for c, ch in enumerate(r["text"]) for v in range(len(ch))]
+    expect = 0
+    for name, (en, refs) in zip(names, r["parashot"]):
+        starts = []
+        assert len(refs) == 7, en
+        for ref in refs:
+            a, z = re.split(r"[-–]", ref.rsplit(" ", 1)[1])
+            a = tuple(map(int, a.split(":")))
+            z = tuple(map(int, z.split(":"))) if ":" in z else (a[0], int(z))
+            assert verses.index(a) == expect, (en, ref)            # העליות רצופות, בלי חורים וחפיפות
+            expect = verses.index(z) + 1
+            starts.append(a)
+        parashot.append({"k": re.sub(r"[^a-z]+", "-", en.lower().replace("'", "")), "name": name, "b": i, "a": starts})
+    assert expect == len(verses), r["title"]
+assert len(parashot) == len({p["k"] for p in parashot}) == 54
 json.dump({"source": "Miqra according to the Masorah (Sefaria / Wikisource), CC BY-SA",
-           "parts": list(PARTS.values()), "books": books}, open(out, "w"), ensure_ascii=False, separators=(',', ':'))
+           "parts": list(PARTS.values()), "books": books, "parashot": parashot}, open(out, "w"), ensure_ascii=False, separators=(',', ':'))
 print(n, "פרקים", sum(len(c) for b in books for c in b["ch"]), "פסוקים")

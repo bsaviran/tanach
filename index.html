@@ -25,9 +25,8 @@
         } catch (e) {}
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@300;400;700;900&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="preload" as="image" href="images/rebbe.jpg?v=1">
-    <link rel="preload" as="image" href="images/rav-abergel.jpg?v=1">
-    <link rel="stylesheet" href="style.css?v=1">
+    <link rel="preload" as="image" href="images/rav-ovadia.jpg?v=1">
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -55,13 +54,11 @@
 
         <!-- Rabbi Tribute -->
         <div class="rabbis-row">
-
-            <!-- Lubavitcher Rebbe -->
             <div class="rabbi-tribute">
                 <div class="rabbi-frame-outer">
                     <div class="rabbi-glow"></div>
                     <div class="rabbi-frame">
-                        <img src="images/rebbe.jpg?v=1" fetchpriority="high" decoding="sync" alt="הרבי מלובביץ זצוק&quot;ל" />
+                        <img src="images/rav-ovadia.jpg?v=1" fetchpriority="high" decoding="sync" alt="הרב עובדיה יוסף זצוק&quot;ל" />
                     </div>
                 </div>
                 <div class="rabbi-ornament">
@@ -69,31 +66,10 @@
                     <span class="rabbi-ornament-star">✦</span>
                     <div class="rabbi-ornament-line left"></div>
                 </div>
-                <div class="rabbi-name" style="font-size:1.15rem;">רבי מנחם מענדל<br class="br-mobile"> שניאורסון</div>
+                <div class="rabbi-name">הרב עובדיה יוסף</div>
                 <div class="rabbi-sub">לכבוד נשמתו הקדושה</div>
                 <div class="rabbi-zl">זצוק"ל</div>
             </div>
-
-
-            <!-- Rabbi Yoram -->
-            <div class="rabbi-tribute">
-                <div class="rabbi-frame-outer">
-                    <div class="rabbi-glow"></div>
-                    <div class="rabbi-frame">
-                        <img src="images/rav-abergel.jpg?v=1" fetchpriority="high" decoding="sync" alt="הרב יורם מיכאל אברג'ל זצוק&quot;ל" />
-                    </div>
-                </div>
-                <div class="rabbi-ornament">
-                    <div class="rabbi-ornament-line right"></div>
-                    <span class="rabbi-ornament-star">✦</span>
-                    <div class="rabbi-ornament-line left"></div>
-                </div>
-                <div class="rabbi-name" style="font-size:1.15rem;">הרב יורם מיכאל<br class="br-mobile"> אברג'ל</div>
-                <div class="rabbi-sub">לכבוד נשמתו הקדושה</div>
-                <div class="rabbi-zl">זצוק"ל</div>
-            </div>
-
-
         </div>
 
         <!-- Quote Banner -->
@@ -115,6 +91,10 @@
                 <div class="general-progress" id="generalProgress"></div>
                 <div class="general-progress-track"><div class="general-progress-fill" id="generalProgressFill"></div></div>
                 <div class="part-tabs" id="partTabs"></div>
+                <div class="torah-toggle" id="torahToggle">
+                    <button id="btnByPerek" onclick="setTorahView('perek')">לפי פרקים</button>
+                    <button id="btnByParasha" onclick="setTorahView('parasha')">לפי פרשות</button>
+                </div>
                 <div id="generalBooks"></div>
             </div>
         </div>
@@ -177,6 +157,6 @@
         <p class="footer-text">© כל הזכויות שמורות ל<span> bsaviran </span> · תנ״ך</p>
     </footer>
 
-    <script src="app.js?v=1"></script>
+    <script src="app.js?v=2"></script>
 </body>
 </html>
